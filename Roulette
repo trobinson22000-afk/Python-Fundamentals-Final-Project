@@ -1,0 +1,303 @@
+import random  # Used to generate random numbers
+import math  # Wasnt sure if I needed this when starting coding, but why not add it in?
+import os  # This is necessary for clearing the screen after each play
+import platform  # This is also necessary for clearing screen.
+import time  # This is necessary for creating delays during the animations and information screens
+
+
+# Game Variables for money and bet data
+totalRounds = 0  # Tracks how many rounds you've spun, will help calculate odds
+totalBet = 0  # Variable separate from betAmount to allow tracking of total amount bet through game
+playerBalance = 1000  # Start of program, gives player $1000
+startingBalance = 1000  # Allows resetting balance from playerBalance
+
+# Global Variables for active round
+betOption = 0  # This will be asigned a designated value that cooresponds with the bet they want to make (Red/Black/Green etc)
+betColor = ""
+betAmount = 0  # This is where players will be entering their desired bet amount
+winningNumber = 0  # This is an empty space to assign the winning number value to later.
+winningColor = ""  # Set to string to allow easy change to color name and display without having to do any extra work
+winningEO = (
+    ""  # Set to string to allow easy change to Even/Odd, same concept as winningColor
+)
+
+
+# Setting Number Colors to their assigned value
+redNumbers = [1, 3, 5, 7, 9, 12, 14, 16, 18, 23, 25, 27, 28, 30, 32, 34, 36]
+blackNumbers = [2, 4, 6, 8, 10, 11, 13, 15, 17, 20, 19, 20, 22, 24, 26, 29, 31, 33, 35]
+greenNumbers = [0, 37]
+
+
+class Colors:
+    # This class is creating Colors that I can apply to make the program more appealing to the eye
+    RED = "\033[91m"
+    GREEN = "\033[92m"
+    GRAY = "\033[90m"
+    YELLOW = "\033[93m"
+    CYAN = "\033[96m"
+    BOLD = "\033[1m"  # This will make the print text Bold
+    RESET = "\033[0m"  # This will remove all assigned values and reset it to default
+
+
+def clearScreen():
+    # This function is to clear the screen. To be honest I didnt know how to do this, and had to google it
+    os.system(
+        "cls" if os.name == "nt" else "clear"
+    )  # Dont know what this does, but when trying to research out how to clear screen, it says to use this
+
+
+def spinAnimation():
+    # Spin animation, created with sleep timers to give more time to look at, and adding "." every 0.5 until a total of 12 "." are pasted"
+    print(f"\n{Colors.YELLOW}{Colors.BOLD} Spinning the roulette wheel", end="")
+    for _ in range(6):
+        print(
+            ".", end="", flush=True
+        )  # flush=True was added because it wasnt slowly printing the  "." in the animation. This forces it to print it immediately after each sleep cycle"
+        time.sleep(0.5)
+    print(f" {Colors.RESET}\n")
+    time.sleep(1)
+
+
+def getColorFromNumber(number):
+    # This function takes the winning number, and checks to see what color it is on the table by checking the list above
+    if number in redNumbers:
+        return "Red"
+    elif number in blackNumbers:
+        return "Black"
+    else:
+        return "Green"
+
+
+def getEvenOdd(number):
+    # This function is checking to see if the number is Green, if not it will use the remainder function to check if its even or odd.
+    if number in greenNumbers:
+        return "None"
+    elif number % 2 == 0:
+        return "Even"
+    else:
+        return "Odd"
+
+
+def printColoredNumber(number, color):
+    # This is to decide what color a number should be, and print it in its designated color value
+    if color == "Red":
+        print(f"{Colors.RED}{Colors.BOLD} {number} (RED) {Colors.RESET}")
+    elif color == "Green":
+        print(f"{Colors.GREEN}{Colors.BOLD} {number} (GREEN) {Colors.RESET}")
+    else:
+        print(f"{Colors.GRAY}{Colors.BOLD} {number} (BLACK) {Colors.RESET}")
+
+
+def betColor():
+    # Pull the global variables of betOption and playerBalance, print display screen to prompt player bet, then take player bet, check if its valid, then run betValue() Function
+    global betOption, playerBalance
+
+    print(f"\n{Colors.CYAN}{'='*50}")
+    print(f"Current Balance: ${playerBalance}")
+    print(f"{'='*50}{Colors.RESET}\n")
+
+    print("Place your bet:")
+    print("1. Red")
+    print("2. Black")
+    print("3. Green")
+    print("4. Even")
+    print("5. Odd")
+
+    while (
+        True
+    ):  # This will loop the function until the player eventually types betOption in properly which will then trigger function betValue()
+        try:
+            betOption = int(
+                input("\nEnter your choice (1-5):")
+            )  # Allow player input to choose bet
+            if 1 <= betOption <= 5:  # Verify bet is a usable number
+                betValue()
+                break
+            else:  # Handle exceptions if player puts in a value larger than 5, or less than 1
+                print(
+                    f"{Colors.RED}Please enter a number between 1 and 5.{Colors.RESET}"
+                )
+        except ValueError:  # Handle exceptions if player puts a non number in rather than skip the funciton entirely.
+            print(f"{Colors.RED}Invalid input. Please enter a number.{Colors.RESET}")
+
+
+def betValue():
+    # Let the player choose how much they want to bet
+    global betAmount, playerBalance
+
+    while True:
+        try:
+            betAmount = int(input("\nHow much would you like to bet? $"))
+            # Check to make sure their bet amount is possible with current balance BEFORE calling the play() function. This is first checking that its a number above 0
+            if betAmount <= 0:
+                print(
+                    f"{Colors.RED}Please enter an amount within your current balance (${playerBalance}).{colors.RESET}"
+                )
+            # Here we check if the bet amount is less than or equal to player balance, if its true it will call the play function
+            elif betAmount <= playerBalance:
+                play()
+                break
+            # This is the fallback if the bet amount is still incorrect
+            else:
+                print(
+                    f"{Colors.RED}Please enter an amount within your current balance (${playerBalance}).{Colors.RESET}"
+                )
+            # Extra fallback incase player enters a non number
+        except ValueError:
+            print(f"{Colors.RED}Invalud input. Please enter a number.{Colors.RESET}")
+
+
+def play():
+    global playerBalance, winningNumber, winningColor, winningEO, totalRounds, totalBet
+    # Function for the entire round sequence once bet and bet option are verified
+
+    # Count round numbers, Edit player balance, add bet amount to bet tracker. This is to allow the player to see their stats at the end of their game
+    playerBalance -= betAmount
+    totalBet += betAmount
+    totalRounds += 1
+
+    # Spinning Animation plays
+    spinAnimation()
+
+    # Generate winning number
+    winningNumber = random.randint(0, 37)
+
+    # Determine what characteristics apply to winning number by calling each function to verify it, then apply its values
+    winningColor = getColorFromNumber(winningNumber)
+    winningEO = getEvenOdd(winningNumber)
+
+    # Display the winning number in bold text, it will call the print colored number function to automatically apply the proper formatting
+    print(f"{Colors.BOLD}The winning number is:{Colors.RESET}")
+    printColoredNumber(winningNumber, winningColor)
+
+    # Assign bet Option to playerBet string so that we can compare the bet option to the outcome
+    playerBet = ""
+    if betOption == 1:
+        playerBet = "Red"
+    elif betOption == 2:
+        playerBet = "Black"
+    elif betOption == 3:
+        playerBet = "Green"
+    elif betOption == 4:
+        playerBet = "Even"
+    elif betOption == 5:
+        playerBet = "Odd"
+
+    # Determine win/loss, then call appropriate function.
+    if playerBet == winningColor or playerBet == winningEO:
+        playerWin()
+    else:
+        playerLoss()
+
+
+def playerWin():
+    # Figure out what player's payout should be by checking if they bet on green or not. Then apply appropriate payout to player balance, then call roundEnd()
+    global playerBalance
+
+    if betOption == 3:
+        winnings = betAmount * 35  # Payout for Green landing
+
+    else:
+        winnings = betAmount * 2  # Payout for Red/Black/Even/Odd landing
+
+    playerBalance += winnings  # Adjust player balance by their winnings
+
+    # tell player that they won, and what their new balance is.
+    print(f"\n{Colors.GREEN}{Colors.BOLD} You won!")
+    print(f"{Colors.GREEN}You won ${winnings}!{Colors.RESET}")
+    print(f"New balance: ${playerBalance}\n")
+
+    time.sleep(2)
+    roundEnd()
+
+
+def playerLoss():
+    # If player lost, tell them that they lost, how much they lost, and what their new balance is, then call roundEnd()
+    print(f"\n{Colors.RED}{Colors.BOLD}Sorry, you lost this round.{Colors.RESET}")
+    print(f"{Colors.RED}You lost ${betAmount}.{Colors.RESET}")
+    print(f"New Balance: ${playerBalance}\n")
+
+    time.sleep(2)
+    roundEnd()
+
+
+def roundEnd():
+
+    global playAgain, betOption, betAmount, winningNumber, winningColor, winningEO
+    # Reset all bet options and number information, this will prevent any issues with wrong info being applied.
+    betOption = 0
+    betAmount = 0
+    winningNumber = 0
+    winningColor = ""
+    winningEO = ""
+
+    # Check player balance to see if they are qualified to play again. If they cannot afford to bet again, force to end screen.
+    if playerBalance <= 0:
+        print(f"{Colors.RED}{Colors.BOLD}{'='*50}")
+        print("You're out of money! Game Over!")
+        print(f"{'='*50}{Colors.RESET}\n")
+        playAgain = False
+        return
+    # Loop until the player types Y or N dictating if they play again, take their input and send to the function that applies to their decision.
+    while True:
+        response = input(
+            f"{Colors.CYAN}Would you like to play again? (Y/N): {Colors.RESET}"
+        )
+        if response == "Y":
+            clearScreen()
+            betColor()
+            break
+        elif response == "N":
+            playAgain = False
+            break
+        else:
+            print(f"{Colors.RED}Please enter Y or N. {Colors.RESET}")
+
+
+def displayGameStats():
+    # Displays game stats, how much you bet, how much you gained/lost, and assign color values based on whether you gained or lost money.
+    profit = playerBalance - startingBalance  # Calculates total gains/losses
+
+    # Display information for statistics
+    print(f"\n{Colors.CYAN}{Colors.BOLD}{'='*50}")
+    print("Game Over - Final Statistics")
+    print(f"{'='*50}{Colors.RESET}")
+    print(f"Rounds Played: {totalRounds}")
+    print(f"Total amount Bet: ${totalBet}")
+    print("Starting Balance: $1000")
+    print(f"Ending balance: ${playerBalance}")
+    # Decide what color the text is, red for losses, green for gains, or "You Broke Even" if they break even.
+    if profit > 0:
+        print(f"{Colors.GREEN}Profit: +${profit} {Colors.RESET}")
+    elif profit < 0:
+        print(f"{Colors.RED}Loss: ${profit}{Colors.RESET}")
+    else:
+        print(f"{Colors.YELLOW}You Broke Even!{Colors.RESET}")
+
+    print(f"{Colors.CYAN}{'='*50}{Colors.RESET}\n")
+    print("Thanks for Playing!\n")
+
+
+def main():
+    # This is the Home Screen, what the player sees when the program first launches giving them instructions on how to play
+    clearScreen()
+
+    print(f"{Colors.CYAN}{Colors.BOLD}{'='*50}")
+    print("Welcome to Roulette!")
+    print(f"{'='*50}{Colors.RESET}\n")
+    print("Starting Balance: $1000")
+    print("\nRules:")
+    print("- Red/Black/Even/Odd pays 2:1")
+    print("- Green pays 35:1")
+
+    input("Press Enter to start playing!")
+    clearScreen()
+
+    betColor()
+
+    displayGameStats()
+    # Run the Game
+
+
+if __name__ == "__main__":
+    main()
